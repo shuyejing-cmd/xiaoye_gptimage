@@ -1,11 +1,12 @@
 param(
-  [Parameter(Mandatory=$true)][string]$TokenFile,
+  [string]$TokenFile,
+  [switch]$Upgrade,
   [Parameter(Mandatory=$true)][string]$ManifestUrl
 )
 
 $ErrorActionPreference = 'Stop'
 $ExpectedPublisher = 'CN=Xiaoye AI'
-$ExpectedVersion = '1.2.3'
+$ExpectedVersion = '1.2.7'
 $ManifestPath = $null
 $InstallerPath = $null
 $ResultPath = $null
@@ -87,8 +88,8 @@ function Resolve-PrivateTokenFile([string]$Value) {
 try {
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   $ManifestUri = Assert-HttpsUrl $ManifestUrl 'manifest URL'
-  $FullTokenPath = Resolve-PrivateTokenFile $TokenFile
-  $CleanupTokenFile = $FullTokenPath
+  if ($Upgrade -and $TokenFile) { throw 'installation_arguments_invalid' }
+  if (-not $Upgrade) { $FullTokenPath = Resolve-PrivateTokenFile $TokenFile }
 
   $ManifestPath = Get-TemporaryPath '.json'
   Invoke-DownloadWithRetry -Urls @($ManifestUri.AbsoluteUri) -Destination $ManifestPath | Out-Null
@@ -123,7 +124,9 @@ try {
   }
 
   $ResultPath = Get-TemporaryPath '.result'
-  $InstallerArguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/TOKENFILE=`"$FullTokenPath`"", "/RESULTFILE=`"$ResultPath`"")
+  $InstallerArguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/RESULTFILE=`"$ResultPath`"")
+  if ($Upgrade) { $InstallerArguments += '/UPGRADE=1' }
+  else { $InstallerArguments += "/TOKENFILE=`"$FullTokenPath`"" }
   $Process = Start-Process -FilePath $InstallerPath -ArgumentList $InstallerArguments -Wait -PassThru
   $InstallerResult = if (Test-Path -LiteralPath $ResultPath) { (Get-Content -LiteralPath $ResultPath -Raw).Trim() } else { '' }
   if ($InstallerResult -match '^(invalid_installation_token|installation_token_expired|installation_token_used|installation_token_file_insecure|api_key_invalid|invalid_session|account_suspended|workbuddy_config_ambiguous|workbuddy_config_not_found|workbuddy_config_invalid|workbuddy_config_self_check_failed|installation_exchange_unavailable)$') {
@@ -132,7 +135,7 @@ try {
   if ($Process.ExitCode -ne 0) {
     throw "installation_failed: installer exit code $($Process.ExitCode)"
   }
-  if ($InstallerResult -ne 'installed') { throw 'installation_failed: missing installer result' }
+  if ($InstallerResult -cne 'installed') { throw 'installation_failed: missing installer result' }
   Write-Output 'installed'
 } finally {
   if ($InstallerPath) { Remove-Item -LiteralPath $InstallerPath -Force -ErrorAction SilentlyContinue }

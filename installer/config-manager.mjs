@@ -25,7 +25,7 @@ export function isLegacyImageBridge(entry) {
 
 async function readConfig(configPath, repair = false) {
   try {
-    const value = JSON.parse(await readFile(configPath, "utf8"));
+    const value = JSON.parse((await readFile(configPath, "utf8")).replace(/^\uFEFF/, ""));
     if (!isObject(value) || (value.mcpServers !== undefined && !isObject(value.mcpServers))) {
       if (repair) return {};
       throw invalidConfig();
@@ -85,6 +85,44 @@ export async function installWorkBuddyConfig({ configPath, gatewayUrl, apiKey, a
   return { config: next, backupPath: await atomicSave(configPath, next, now, restrictTemporary) };
 }
 
+export async function hasExistingBridge(configPath) {
+  return Object.hasOwn((await readConfig(configPath)).mcpServers || {}, "xiaoye-image");
+}
+
+// Probe the side-by-side build first. Never run a command from the old config
+// during upgrade, and never send its credential to a configurable origin.
+export async function upgradeWorkBuddyConfig({ configPath, installDir, restrict, fetchImpl = fetch, mcpProbe = probeMcpEntry }) {
+  const original = await readConfig(configPath);
+  const entry = original.mcpServers?.["xiaoye-image"];
+  const env = entry?.env;
+  const key = env?.IMAGE_API_KEY || env?.IMAGE_GATEWAY_TOKEN;
+  if (!isObject(env) || !Array.isArray(entry.args) || !entry.args.length ||
+      typeof key !== "string" || !key.trim() || !/^https:\/\/xiaoyeai\.cn\/?$/i.test(env.IMAGE_GATEWAY_URL)) throw invalidConfig();
+  const existingVersion = String(entry.args[0]).replaceAll("\\", "/").match(/\/versions\/(\d+)\.(\d+)\.(\d+)\/app\/src\/index\.mjs$/i);
+  if (existingVersion) {
+    const parts = existingVersion.slice(1).map(Number);
+    const target = [1, 2, 7];
+    const first = parts.findIndex((v, i) => v !== target[i]);
+    if (first !== -1 && parts[first] > target[first]) throw invalidConfig();
+  }
+  const command = join(installDir, "runtime", "node.exe").replaceAll("\\", "/");
+  const bridge = join(installDir, "app", "src", "index.mjs").replaceAll("\\", "/");
+  const candidate = { ...entry, command, args: [bridge, ...entry.args.slice(1)] };
+  const fail = () => Object.assign(new Error("workbuddy_config_self_check_failed"), { code: "workbuddy_config_self_check_failed" });
+  try {
+    const ok = await mcpProbe({ entry: { command, args: [bridge], env: {} }, expectedVersion: "1.2.7" });
+    if (!ok) throw fail();
+    const response = await fetchImpl("https://xiaoyeai.cn/v1/account/balance", {
+      headers: { Authorization: "Bearer " + key }, signal: AbortSignal.timeout(10000), redirect: "error"
+    });
+    if (!response.ok) throw fail();
+  } catch { throw fail(); }
+  if (JSON.stringify(await readConfig(configPath)) !== JSON.stringify(original)) throw invalidConfig();
+  if (entry.command === command && entry.args[0] === bridge) return { backupPath: null };
+  original.mcpServers["xiaoye-image"] = candidate;
+  return { backupPath: await atomicSave(configPath, original, undefined, restrict) };
+}
+
 export async function removeWorkBuddyConfig({ configPath, now }) {
   const current = await readConfig(configPath);
   const next = { ...current, mcpServers: { ...(current.mcpServers || {}) } };
@@ -97,7 +135,7 @@ export async function restoreWorkBuddyConfig({ configPath, backupPath }) {
   if (backupPath) await rename(backupPath, configPath);
 }
 
-export async function probeMcpEntry({ entry, spawnImpl = spawn, timeoutMs = 8_000 }) {
+export async function probeMcpEntry({ entry, spawnImpl = spawn, timeoutMs = 8_000, expectedVersion }) {
   if (!entry?.command || !entry?.args?.[0]) return false;
   return new Promise((resolveProbe) => {
     let settled = false;
@@ -116,6 +154,7 @@ export async function probeMcpEntry({ entry, spawnImpl = spawn, timeoutMs = 8_00
     };
     const send = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
     const timer = setTimeout(() => finish(false), timeoutMs);
+    child.stdin.on("error", () => finish(false));
     child.once("error", () => finish(false));
     child.once("exit", () => finish(false));
     child.stdout.on("data", (chunk) => {
@@ -127,11 +166,13 @@ export async function probeMcpEntry({ entry, spawnImpl = spawn, timeoutMs = 8_00
         let message;
         try { message = JSON.parse(line); } catch { continue; }
         if (message.id === 1 && message.result) {
+          if (expectedVersion && message.result.serverInfo?.version !== expectedVersion) return finish(false);
           send({ jsonrpc: "2.0", method: "notifications/initialized" });
           send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
         } else if (message.id === 2 && Array.isArray(message.result?.tools)) {
           const names = new Set(message.result.tools.map((tool) => tool.name));
-          finish(names.has("generate_image") && names.has("get_generation") && names.has("get_balance"));
+          const formats = message.result.tools.find(t => t.name === "generate_image")?.inputSchema?.properties?.output_format?.enum;
+          finish((!expectedVersion || formats?.includes("svg")) && names.has("generate_image") && names.has("get_generation") && names.has("get_balance"));
         }
       }
     });
@@ -139,7 +180,7 @@ export async function probeMcpEntry({ entry, spawnImpl = spawn, timeoutMs = 8_00
       jsonrpc: "2.0",
       id: 1,
       method: "initialize",
-      params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "workbuddy-installer-doctor", version: "1.2.3" } }
+      params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "workbuddy-installer-doctor", version: "1.2.7" } }
     });
   });
 }

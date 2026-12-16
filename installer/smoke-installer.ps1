@@ -34,6 +34,7 @@ try {
     "/GROUP=`"$SmokeGroup`"",
     "/LOG=`"$LogFile`"",
     "/DIR=`"$InstallDir`"",
+    "/CONFIG=`"$SmokeRoot\mcp.json`"",
     "/TOKENFILE=`"$TokenFile`"",
     "/RESULTFILE=`"$ResultFile`""
   )
@@ -48,6 +49,17 @@ try {
     throw "Unexpected installer result: $Result"
   }
   Write-Output "INSTALLER_INITIALIZATION_OK exit=$($Process.ExitCode)"
+
+  # Exercise /UPGRADE with an unrelated entry and no credential. Never use the machine's real config.
+  $Config = Join-Path $SmokeRoot 'mcp.json'
+  $Before = '{"mcpServers":{"xiaoye-image":{"command":"other"},"notes":{"command":"keep"}}}'
+  [IO.File]::WriteAllText($Config, $Before)
+  Remove-Item -LiteralPath $ResultFile
+  $UpgradeArgs = @($Arguments | Where-Object { $_ -notlike '/TOKENFILE=*' }) + '/UPGRADE=1'
+  $Upgrade = Start-Process -FilePath $InstallerPath -ArgumentList $UpgradeArgs -Wait -PassThru
+  if ((Get-Content -LiteralPath $ResultFile -Raw).Trim() -cne 'workbuddy_config_invalid' -or
+      [IO.File]::ReadAllText($Config) -cne $Before) { throw 'Upgrade must reject unrelated configurations without replacing them.' }
+  Write-Output "UPGRADE_PROTECTION_OK exit=$($Upgrade.ExitCode)"
 } finally {
   $OwnsSmokeInstall = $false
   if (Test-Path -LiteralPath $UninstallKey) {

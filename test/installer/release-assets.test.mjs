@@ -29,9 +29,12 @@ test("bootstrap requires a manifest and verifies digest, result, and cleanup", a
   assert.match(source, /\[Parameter\(Mandatory=\$true\)\]\[string\]\$ManifestUrl/);
   assert.match(source, /System\.Security\.Cryptography\.SHA256/);
   assert.match(source, /Invoke-DownloadWithRetry/);
+  assert.match(source, /\[switch\]\$Upgrade/);
+  assert.match(source, /if \(\$Upgrade\).*\/UPGRADE=1/);
+  assert.match(source, /if \(-not \$Upgrade\).*Resolve-PrivateTokenFile/);
   assert.match(source, /fallback_installer_urls/);
   assert.match(source, /if \(\$Manifest\.signed\)/);
-  assert.match(source, /\$InstallerResult -ne 'installed'/);
+  assert.match(source, /\$InstallerResult -cne 'installed'/);
   assert.ok(source.indexOf("$InstallerResult -match") < source.indexOf("$Process.ExitCode -ne 0"), "precise installer errors must be handled before the process exit code");
   assert.match(source, /finally\s*\{/);
   assert.doesNotMatch(source, /xiaoyeai\.cn\/install/);
@@ -42,7 +45,7 @@ test("bootstrap maps a missing token file before any download", { skip: process.
   await assert.rejects(promisify(execFile)("powershell.exe", [
     "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "installer/workbuddy-image-mcp-bootstrap.ps1",
     "-TokenFile", missing,
-    "-ManifestUrl", "https://example.test/workbuddy-image-mcp-1.2.3.json"
+    "-ManifestUrl", "https://example.test/workbuddy-image-mcp-1.2.7.json"
   ], { windowsHide: true }), (error) => `${error.stdout || ""}${error.stderr || ""}`.includes("installation_token_file_insecure"));
 });
 
@@ -54,7 +57,7 @@ test("build and workflow publish exactly the versioned GitHub release assets", a
   ]);
   assert.match(build, /WORKBUDDY_RELEASE_REPOSITORY/);
   assert.doesNotMatch(build, /web\\public/);
-  assert.match(workflow, /v1\.2\.3/);
+  assert.match(workflow, /v1\.2\.7/);
   assert.match(build, /WORKBUDDY_RELEASE_ROOT_URL/);
   assert.match(build, /v\$Version/);
   assert.match(workflow, /WORKBUDDY_RELEASE_ROOT_URL/);
@@ -68,7 +71,7 @@ test("build and workflow publish exactly the versioned GitHub release assets", a
   assert.match(workflow, /node-version:\s*22/);
   assert.match(workflow, /npm test/);
   assert.doesNotMatch(workflow, /web:build/);
-  for (const name of ["workbuddy-image-mcp.ps1", "workbuddy-image-mcp-1.2.3.json", "WorkBuddy-Image-MCP-Setup-1.2.3.exe"]) {
+  for (const name of ["workbuddy-image-mcp.ps1", "workbuddy-image-mcp-1.2.7.json", "WorkBuddy-Image-MCP-Setup-1.2.7.exe"]) {
     assert.match(workflow, new RegExp(name.replaceAll(".", "\\.")));
   }
   assert.match(workflow, /--draft/);
@@ -77,7 +80,7 @@ test("build and workflow publish exactly the versioned GitHub release assets", a
 
 test("public package contains only the bridge runtime contract", async () => {
   const pkg = JSON.parse(await readFile("package.json", "utf8"));
-  assert.equal(pkg.version, "1.2.3");
+  assert.equal(pkg.version, "1.2.7");
   assert.equal(pkg.engines.node, ">=22.13.0");
   assert.equal(pkg.scripts.bridge, "node src/index.mjs");
   assert.equal(pkg.scripts.gateway, undefined);

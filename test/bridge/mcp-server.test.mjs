@@ -25,6 +25,8 @@ test("bridge exposes generation lookup and balance tools", async () => {
   const balance = await client.callTool({ name: "get_balance", arguments: {} });
   assert.equal(JSON.parse(generation.content[0].text).status, "processing");
   assert.equal(JSON.parse(balance.content[0].text).available_credits, 5);
+  assert.equal(JSON.parse(balance.content[0].text).bridge_version, "1.2.7");
+  assert.ok(tools.tools.find(tool => tool.name === "generate_image").inputSchema.properties.output_format.enum.includes("svg"));
   await client.close();
   await server.close();
 });
