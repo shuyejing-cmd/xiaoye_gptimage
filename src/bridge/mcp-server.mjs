@@ -16,8 +16,8 @@ const generationGuide = [
   "已有 request_id 时用 get_generation 查询；超时或结果不明时不要重提。"
 ].join("\n");
 
-export function createBridgeServer({ allowedRoots, gatewayClient }) {
-  const server = new McpServer({ name: "workbuddy-image-bridge", version: BRIDGE_VERSION });
+export function createBridgeServer({ allowedRoots, gatewayClient, version = BRIDGE_VERSION, name = "workbuddy-image-bridge" }) {
+  const server = new McpServer({ name, version });
   server.registerTool("generate_image", {
     description: generationGuide,
     inputSchema: {
@@ -59,7 +59,10 @@ export function createBridgeServer({ allowedRoots, gatewayClient }) {
     inputSchema: {}
   }, async () => {
     try {
-      return { content: [{ type: "text", text: JSON.stringify({ ...await gatewayClient.getBalance(), bridge_version: BRIDGE_VERSION }) }] };
+      const balance = await gatewayClient.getBalance();
+      const available = balance?.available_points ?? balance?.available_credits;
+      if (!Number.isSafeInteger(available) || available < 0) throw Error("余额响应无效，暂时无法确认连接。");
+      return { content: [{ type: "text", text: JSON.stringify({ ...balance, bridge_version: version }) }] };
     } catch (error) {
       return { content: [{ type: "text", text: error instanceof Error ? error.message : "balance lookup failed" }], isError: true };
     }

@@ -1,14 +1,14 @@
-# Xiaoye WorkBuddy Image MCP
+# 小叶图片 MCP
 
-小叶图片生成服务的公开 WorkBuddy MCP bridge 与 Windows 安装器源码。
+1.2.9 通用本地 stdio 桥接器。1.2.8 Windows 安装器只用于旧版兼容。
 
 本仓库只负责本地 bridge、安装器和 GitHub Release 分发。商业后端、用户数据、个人 Key、安装码、数据库和服务端密钥不在本仓库中。
 
 ## 使用方式
 
-用户应登录小叶图片 MCP 网站创建个人 Key，然后复制网站生成的 30 分钟一次性安装提示词给 WorkBuddy。提示词优先从腾讯云 COS 下载固定版本安装文件，失败时自动使用本仓库同版本 Release，并始终校验安装器 SHA-256。
+在小叶网站创建个人 Key，把 30 分钟有效的单次安装提示词发给要接入的客户端。按 https://xiaoyeai.cn/mcp/install 的说明校验并注册。仅支持可运行本地 stdio 服务的客户端，不需要 Skill。
 
-旧版用户重新复制网站提示词即可升级。安装器自检成功后仅切换启动路径，保留原 Key、授权目录和其他 MCP。安装完成后，重启 WorkBuddy，开启 `xiaoye-image`，并调用 `get_balance` 检查连接。
+首装用 `node <脚本路径> setup` 从标准输入接收安装码，按输出的 `command` 和 `args` 注册。Key 保存在受限的 `~/.xiaoye-credentials/<编号>.key` 文件中。升级只更新启动路径，保留原 `--profile` 或环境变量和授权目录。最后在同一客户端调用 `get_balance` 核对连接和版本。
 
 ## Bridge 工具
 
@@ -24,10 +24,11 @@
 ```powershell
 npm ci
 npm test
-npm run bridge
+npm run bridge:build
+node dist/xiaoye-image-1.2.9.mjs --version
 ```
 
-bridge 读取以下环境变量：
+兼容原配置时，bridge 读取以下环境变量（网关限定 https://xiaoyeai.cn，图片目录需用户授权，多个目录用分号分隔）：
 
 - `IMAGE_GATEWAY_URL`
 - `IMAGE_API_KEY`
@@ -36,6 +37,8 @@ bridge 读取以下环境变量：
 `IMAGE_GATEWAY_TOKEN` 仅用于兼容旧配置。
 
 ## Release
+
+`v1.2.9` 标签触发通用版构建、测试和校验，发布 `xiaoye-image-1.2.9.mjs` 和对应 `.sha256` 文件。
 
 推送 `v1.2.8` 标签会触发 GitHub Actions，在 Windows runner 上测试并生成：
 

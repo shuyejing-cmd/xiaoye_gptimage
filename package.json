@@ -1,18 +1,22 @@
 {
   "name": "xiaoye-workbuddy-image-mcp",
-  "version": "1.2.8",
+  "version": "1.2.9",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
     "bridge": "node src/index.mjs",
+    "bridge:build": "node scripts/build-universal.mjs",
     "installer:build": "powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-installer.ps1"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "zod": "^4.4.3"
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "zod": "4.4.3"
   },
   "engines": {
     "node": ">=22.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

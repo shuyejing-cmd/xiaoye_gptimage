@@ -80,7 +80,7 @@ test("build and workflow publish exactly the versioned GitHub release assets", a
 
 test("public package contains only the bridge runtime contract", async () => {
   const pkg = JSON.parse(await readFile("package.json", "utf8"));
-  assert.equal(pkg.version, "1.2.8");
+  assert.equal(pkg.version, (await import("../../src/bridge/universal-version.mjs")).VERSION);
   assert.equal(pkg.engines.node, ">=22.13.0");
   assert.equal(pkg.scripts.bridge, "node src/index.mjs");
   assert.equal(pkg.scripts.gateway, undefined);
