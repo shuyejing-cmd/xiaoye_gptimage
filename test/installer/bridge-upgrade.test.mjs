@@ -17,7 +17,7 @@ async function fixture(t) {
   };
   const original = { setting: 7, mcpServers: { notes: { command: "other" }, "xiaoye-image": entry } };
   await writeFile(configPath, JSON.stringify(original));
-  const options = { configPath, installDir: join(dir, "versions", "1.2.7"),
+  const options = { configPath, installDir: join(dir, "versions", "1.2.8"),
     mcpProbe: async () => true, fetchImpl: async () => ({ ok: true }) };
   return { original, entry, configPath, options, dir };
 }
@@ -35,13 +35,21 @@ test("upgrade preserves Key, roots, other MCP and custom settings, even on repea
   assert.deepEqual(JSON.parse(await readFile(installed.backupPath)), original);
   const next = JSON.parse(await readFile(configPath));
   const updated = next.mcpServers["xiaoye-image"];
-  assert.match(updated.command, /versions\/1\.2\.7\/runtime\/node.exe$/);
-  assert.match(updated.args[0], /versions\/1\.2\.7\/app\/src\/index.mjs$/);
+  assert.match(updated.command, /versions\/1\.2\.8\/runtime\/node.exe$/);
+  assert.match(updated.args[0], /versions\/1\.2\.8\/app\/src\/index.mjs$/);
   entry.command = updated.command;
   entry.args[0] = updated.args[0];
   assert.deepEqual(next, original);
   assert.equal((await upgradeWorkBuddyConfig(options)).backupPath, null);
 });
+test("a newer installed bridge is never downgraded", async t => {
+  const { configPath, options, entry, original } = await fixture(t);
+  entry.args[0] = "D:/versions/2.0.0/app/src/index.mjs";
+  await writeFile(configPath, JSON.stringify(original));
+  await assert.rejects(upgradeWorkBuddyConfig(options), { code: "workbuddy_config_invalid" });
+  assert.deepEqual(JSON.parse(await readFile(configPath)), original);
+});
+
 test("upgrade failures and foreign gateways leave the previous configuration untouched", async t => {
   const { configPath, options, entry, original, dir } = await fixture(t);
   for (const fail of [{ mcpProbe: async () => false }, { fetchImpl: async () => ({ok:false}) },

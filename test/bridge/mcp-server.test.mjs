@@ -9,9 +9,34 @@ import { createBridgeServer } from "../../src/bridge/mcp-server.mjs";
 
 const ONE_PIXEL_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL8VwAAAABJRU5ErkJggg==", "base64");
 
-test("createBridgeServer exposes generate_image", () => {
-  const server = createBridgeServer({ allowedRoots: [], gatewayClient: {} });
-  assert.ok(server);
+test("a standalone MCP client can discover and submit image options without a Skill", async t => {
+  const gatewayClient = createGatewayClient({
+    baseUrl: "https://example.test",
+    fetchImpl: async (_url, init) => Response.json({ status: "succeeded", received: JSON.parse(init.body) })
+  });
+  const server = createBridgeServer({ allowedRoots: [], gatewayClient });
+  const client = new Client({ name: "standalone", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  t.after(async () => { await client.close(); await server.close(); });
+  await Promise.all([server.connect(b), client.connect(a)]);
+  const tool = (await client.listTools()).tools.find(t => t.name === "generate_image");
+  assert.deepEqual(tool.inputSchema.required, ["prompt"]);
+  const fields = tool.inputSchema.properties;
+  const defaults = { size: "1:1", resolution: "2k", quality: "medium", output_format: "png", n: 1 };
+  for (const options of [
+    {}, { size: "9:16" }, { size: "16:9", resolution: "4k" },
+    { size: "3:4", resolution: "1k", quality: "low" },
+    { background: "transparent", output_format: "png" }, { output_format: "svg" },
+    { quality: "xhigh", output_format: "webp" }, { quality: "max", output_format: "jpeg" }
+  ]) {
+    for (const [name, value] of Object.entries(options)) {
+      assert.ok(fields[name]?.enum?.includes(value), "MCP does not advertise " + name + "=" + value);
+    }
+    const args = { prompt: "画一台显示 4K 字样的电视", ...options };
+    const result = await client.callTool({ name: "generate_image", arguments: args });
+    assert.ok(!result.isError, result.content[0].text);
+    assert.deepEqual(JSON.parse(result.content[0].text).received, { ...defaults, ...args });
+  }
 });
 
 test("bridge exposes generation lookup and balance tools", async () => {
@@ -25,7 +50,7 @@ test("bridge exposes generation lookup and balance tools", async () => {
   const balance = await client.callTool({ name: "get_balance", arguments: {} });
   assert.equal(JSON.parse(generation.content[0].text).status, "processing");
   assert.equal(JSON.parse(balance.content[0].text).available_credits, 5);
-  assert.equal(JSON.parse(balance.content[0].text).bridge_version, "1.2.7");
+  assert.equal(JSON.parse(balance.content[0].text).bridge_version, "1.2.8");
   assert.ok(tools.tools.find(tool => tool.name === "generate_image").inputSchema.properties.output_format.enum.includes("svg"));
   await client.close();
   await server.close();

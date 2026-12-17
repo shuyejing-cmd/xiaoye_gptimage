@@ -2,6 +2,8 @@ import { access, mkdir, readFile, rename, unlink, writeFile } from "node:fs/prom
 import { dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 
+export const INSTALLER_VERSION = "1.2.8";
+
 function invalidConfig() {
   const error = new Error("workbuddy_config_invalid");
   error.code = "workbuddy_config_invalid";
@@ -101,7 +103,7 @@ export async function upgradeWorkBuddyConfig({ configPath, installDir, restrict,
   const existingVersion = String(entry.args[0]).replaceAll("\\", "/").match(/\/versions\/(\d+)\.(\d+)\.(\d+)\/app\/src\/index\.mjs$/i);
   if (existingVersion) {
     const parts = existingVersion.slice(1).map(Number);
-    const target = [1, 2, 7];
+    const target = INSTALLER_VERSION.split(".").map(Number);
     const first = parts.findIndex((v, i) => v !== target[i]);
     if (first !== -1 && parts[first] > target[first]) throw invalidConfig();
   }
@@ -110,7 +112,7 @@ export async function upgradeWorkBuddyConfig({ configPath, installDir, restrict,
   const candidate = { ...entry, command, args: [bridge, ...entry.args.slice(1)] };
   const fail = () => Object.assign(new Error("workbuddy_config_self_check_failed"), { code: "workbuddy_config_self_check_failed" });
   try {
-    const ok = await mcpProbe({ entry: { command, args: [bridge], env: {} }, expectedVersion: "1.2.7" });
+    const ok = await mcpProbe({ entry: { command, args: [bridge], env: {} }, expectedVersion: INSTALLER_VERSION });
     if (!ok) throw fail();
     const response = await fetchImpl("https://xiaoyeai.cn/v1/account/balance", {
       headers: { Authorization: "Bearer " + key }, signal: AbortSignal.timeout(10000), redirect: "error"
@@ -180,7 +182,7 @@ export async function probeMcpEntry({ entry, spawnImpl = spawn, timeoutMs = 8_00
       jsonrpc: "2.0",
       id: 1,
       method: "initialize",
-      params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "workbuddy-installer-doctor", version: "1.2.7" } }
+      params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "workbuddy-installer-doctor", version: INSTALLER_VERSION } }
     });
   });
 }

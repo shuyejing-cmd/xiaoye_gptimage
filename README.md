@@ -12,7 +12,8 @@
 
 ## Bridge 工具
 
-- `generate_image`：文生图或最多四张参考图的图片生成，支持 `output_format: "svg"`。
+- `generate_image`：只需画面描述，也可按顺序提供最多四张参考图。客户端可根据工具说明选参，无需安装 Skill。未指定时默认 1:1、2K、medium、PNG。
+- 手机壁纸建议 9:16，横屏视频建议 16:9。明确要求 4K 时只改变分辨率。透明底用 `background: "transparent"` 配合 PNG，矢量文件用 `output_format: "svg"`，两者使用 medium。具体支持范围以 `get_balance` 为准。
 - `get_generation`：查询异步生成任务。
 - `get_balance`：查询积分和本机 `bridge_version`。
 
@@ -36,10 +37,10 @@ bridge 读取以下环境变量：
 
 ## Release
 
-推送 `v1.2.7` 标签会触发 GitHub Actions，在 Windows runner 上测试并生成：
+推送 `v1.2.8` 标签会触发 GitHub Actions，在 Windows runner 上测试并生成：
 
 - `workbuddy-image-mcp.ps1`
-- `workbuddy-image-mcp-1.2.7.json`
-- `WorkBuddy-Image-MCP-Setup-1.2.7.exe`
+- `workbuddy-image-mcp-1.2.8.json`
+- `WorkBuddy-Image-MCP-Setup-1.2.8.exe`
 
-当前 1.2.7 为未签名公开内测版，Windows 可能显示“未知发布者”。正式文件只由 GitHub Actions 构建一次，并将同一批文件原样镜像到腾讯云 COS。
+当前 1.2.8 为未签名公开内测版，Windows 可能显示“未知发布者”。正式文件只由 GitHub Actions 构建一次，并将同一批文件原样镜像到腾讯云 COS。

@@ -6,7 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ExpectedPublisher = 'CN=Xiaoye AI'
-$ExpectedVersion = '1.2.7'
+$ExpectedVersion = '1.2.8'
 $ManifestPath = $null
 $InstallerPath = $null
 $ResultPath = $null

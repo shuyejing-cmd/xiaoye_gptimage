@@ -20,7 +20,7 @@ try {
     Set-Content -LiteralPath $KeyFile -Value $Key -NoNewline -Encoding UTF8
     $Arguments += "--key-file=$KeyFile"
   }
-  & (Join-Path $InstallDir 'versions\1.2.7\runtime\node.exe') @Arguments
+  & (Join-Path $InstallDir 'versions\1.2.8\runtime\node.exe') @Arguments
   if ($LASTEXITCODE -ne 0) { throw 'Repair failed. The previous configuration has been restored.' }
   [System.Windows.Forms.MessageBox]::Show('The WorkBuddy Image MCP configuration has been repaired.', 'Repair complete') | Out-Null
 } finally {

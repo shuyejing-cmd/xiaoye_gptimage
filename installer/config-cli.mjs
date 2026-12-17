@@ -9,7 +9,7 @@ import {
   readRecoveredApiKey,
   restrictPrivateFile
 } from "./installation-client.mjs";
-import { upgradeWorkBuddyConfig, hasExistingBridge, installVerifiedWorkBuddyConfig, removeWorkBuddyConfig, diagnoseWorkBuddyConfig } from "./config-manager.mjs";
+import { INSTALLER_VERSION, upgradeWorkBuddyConfig, hasExistingBridge, installVerifiedWorkBuddyConfig, removeWorkBuddyConfig, diagnoseWorkBuddyConfig } from "./config-manager.mjs";
 
 const EXIT_CODES = {
   workbuddy_config_ambiguous: 20,
@@ -58,7 +58,7 @@ async function run() {
   const options = parseOptions(values);
   const installDir = options["--install-dir"];
 
-  const payloadDir = installDir && join(installDir, "versions", "1.2.7");
+  const payloadDir = installDir && join(installDir, "versions", INSTALLER_VERSION);
   const configPath = await resolveConfigPath(command, options, installDir);
   if (["upgrade", "install-token", "install"].includes(command) && installDir) {
     if (command === "upgrade" || await hasExistingBridge(configPath)) {

@@ -5,8 +5,8 @@
 [Setup]
 AppId={{B5187E32-8649-48EC-BBD0-CBB91366321E}
 AppName=WorkBuddy 图片 MCP
-AppVersion=1.2.7
-VersionInfoVersion=1.2.7.0
+AppVersion=1.2.8
+VersionInfoVersion=1.2.8.0
 CloseApplications=no
 DefaultDirName={autopf}\WorkBuddy Image MCP
 DefaultGroupName=WorkBuddy 图片 MCP
@@ -21,8 +21,8 @@ WizardStyle=modern
 UninstallDisplayName=WorkBuddy 图片 MCP
 
 [Files]
-Source: "{#StageDir}\runtime\node.exe"; DestDir: "{app}\versions\1.2.7\runtime"; Flags: onlyifdoesntexist
-Source: "{#StageDir}\app\*"; DestDir: "{app}\versions\1.2.7\app"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\runtime\node.exe"; DestDir: "{app}\versions\1.2.8\runtime"; Flags: onlyifdoesntexist
+Source: "{#StageDir}\app\*"; DestDir: "{app}\versions\1.2.8\app"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "config-manager.mjs"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "config-cli.mjs"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "config-discovery.mjs"; DestDir: "{app}\installer"; Flags: ignoreversion
@@ -30,11 +30,11 @@ Source: "installation-client.mjs"; DestDir: "{app}\installer"; Flags: ignorevers
 Source: "repair-config.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\检测连接"; Filename: "{cmd}"; Parameters: "/k """"{app}\versions\1.2.7\runtime\node.exe"" ""{app}\installer\config-cli.mjs"" doctor --install-dir=""{app}"""""; WorkingDir: "{app}"
+Name: "{group}\检测连接"; Filename: "{cmd}"; Parameters: "/k """"{app}\versions\1.2.8\runtime\node.exe"" ""{app}\installer\config-cli.mjs"" doctor --install-dir=""{app}"""""; WorkingDir: "{app}"
 Name: "{group}\修复配置"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\installer\repair-config.ps1"" -InstallDir ""{app}"""; WorkingDir: "{app}"
 
 [UninstallRun]
-Filename: "{app}\versions\1.2.7\runtime\node.exe"; Parameters: """{app}\installer\config-cli.mjs"" uninstall --install-dir=""{app}"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveWorkBuddyMcpConfig"
+Filename: "{app}\versions\1.2.8\runtime\node.exe"; Parameters: """{app}\installer\config-cli.mjs"" uninstall --install-dir=""{app}"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveWorkBuddyMcpConfig"
 
 [Code]
 var
@@ -172,7 +172,7 @@ begin
         ' --roots="' + RootsValue + '"' +
         ' --install-dir="' + ExpandConstant('{app}') + '"';
       if ConfigPathParam <> '' then Params := Params + ' --config="' + ConfigPathParam + '"';
-      if not Exec(ExpandConstant('{app}\versions\1.2.7\runtime\node.exe'), Params, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      if not Exec(ExpandConstant('{app}\versions\1.2.8\runtime\node.exe'), Params, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
         ResultCode := 1;
       if ResultCode <> 0 then
       begin
